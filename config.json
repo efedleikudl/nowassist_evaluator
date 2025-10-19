@@ -1,0 +1,192 @@
+{
+  "version": "6.11",
+  "language": "de",
+  
+  "columns": {
+    "case_id_col": "number",
+    "reference_cols": ["comments_and_work_notes"],
+    "source_builder_fields": ["description", "comments_and_work_notes"],
+    "lang_col": "lang",
+    "source_text_col": "source_text"
+  },
+
+  "reference_selection": {
+    "strategy": "quality_weighted",
+    "min_length": 50,
+    "prefer_structured": true,
+    "language_matching": true,
+    "quality_grades": {
+      "A": {
+        "name": "excellent",
+        "description": "Comprehensive, structured, language-matched content >500 chars",
+        "min_length": 500,
+        "structure_markers_required": 2,
+        "min_sentence_length": 8,
+        "weight": 1.0,
+        "confidence": 0.9
+      },
+      "B": {
+        "name": "good", 
+        "description": "Good quality content 200-500 chars with some structure",
+        "min_length": 200,
+        "structure_markers_required": 1,
+        "min_sentence_length": 6,
+        "weight": 0.8,
+        "confidence": 0.75
+      },
+      "C": {
+        "name": "satisfactory",
+        "description": "Basic content 50-200 chars, minimal structure", 
+        "min_length": 50,
+        "structure_markers_required": 0,
+        "min_sentence_length": 4,
+        "weight": 0.5,
+        "confidence": 0.5
+      },
+      "F": {
+        "name": "inadequate",
+        "description": "Poor quality content <50 chars or unsuitable",
+        "min_length": 0,
+        "structure_markers_required": 0,
+        "min_sentence_length": 0,
+        "weight": 0.1,
+        "confidence": 0.1
+      }
+    }
+  },
+
+  "evaluation_tiers": {
+    "semantic": {
+      "description": "Semantic similarity using contextualized embeddings",
+      "primary_metric": "bertscore",
+      "backup_metric": "tfidf_cosine",
+      "base_confidence": 0.75,
+      "confidence_factors": ["method_agreement", "model_uncertainty"],
+      "task_weights": {
+        "summary": 0.35,
+        "email": 0.30,
+        "kb": 0.30
+      }
+    },
+    "pragmatic": {
+      "description": "Factual consistency and logical coherence via NLI",
+      "chunk_size": 400,
+      "confidence_factors": ["signal_strength", "chunk_consistency"],
+      "task_weights": {
+        "summary": 0.40,
+        "email": 0.30,
+        "kb": 0.45
+      }
+    },
+    "lexical": {
+      "description": "Surface-level text overlap (ROUGE, BLEU)",
+      "metrics": ["rouge1", "rouge2", "rougeL", "bleu"],
+      "confidence_from_variance": true,
+      "task_weights": {
+        "summary": 0.05,
+        "email": 0.10,
+        "kb": 0.05
+      }
+    },
+    "structural": {
+      "description": "Task-specific format and completeness",
+      "base_confidence": 0.6,
+      "task_weights": {
+        "summary": 0.20,
+        "email": 0.30,
+        "kb": 0.20
+      }
+    }
+  },
+
+  "nli_settings": {
+    "model": "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7",
+    "chunk_size": 400,
+    "max_input_length": 350,
+    "contradiction_threshold": 0.6,
+    "entailment_threshold": 0.4,
+    "confidence_threshold": 0.7
+  },
+
+  "penalty_system": {
+    "avoid_double_jeopardy": true,
+    "contradiction": {
+      "base_penalty": 0.05,
+      "confidence_scaling": true,
+      "evidence_threshold": 0.7,
+      "description": "Applied when NLI detects strong contradiction"
+    },
+    "low_entailment": {
+      "base_penalty": 0.01, 
+      "threshold": 0.3,
+      "confidence_scaling": true,
+      "description": "Applied when entailment is consistently low"
+    }
+  },
+
+  "task_specific": {
+    "summary": {
+      "optimal_word_range": [50, 200],
+      "optimal_sentence_range": [3, 8],
+      "compression_acceptable_range": [0.05, 0.60],
+      "keyword_coverage_weight": 0.4,
+      "structure_weight": 0.6
+    },
+    "email": {
+      "german_greetings": [
+        "hallo", "guten tag", "guten morgen", "guten abend",
+        "liebe", "lieber", "sehr geehrte", "sehr geehrter",
+        "hi", "hello", "dear", "gruss", "gruß"
+      ],
+      "german_closings": [
+        "mit freundlichen grussen", "freundliche grusse", "mit besten grussen",
+        "beste grusse", "viele grusse", "grusse", "hochachtungsvoll",
+        "mit freundlichem gruss", "herzliche grusse", "liebe grusse",
+        "mit freundlichen grüßen", "freundliche grüße", "mit besten grüßen",
+        "beste grüße", "viele grüße", "grüße", "herzliche grüße", "liebe grüße",
+        "mit freundlichem gruß",
+        "danke", "vielen dank", "regards", "best regards", "thanks"
+      ],
+      "optimal_word_range": [80, 400],
+      "formality_weight": 0.3,
+      "content_weight": 0.7
+    },
+    "kb": {
+      "required_sections": ["problem", "solution"],
+      "optional_sections": ["cause", "prevention", "steps"],
+      "german_section_markers": {
+        "problem": ["problem", "issue", "fehler", "symptom", "beschreibung"],
+        "solution": ["lösung", "solution", "behebung", "fix", "anleitung"],
+        "cause": ["ursache", "grund", "reason", "warum", "analyse"],
+        "prevention": ["vorbeugung", "prevention", "vermeidung"]
+      },
+      "structure_weight": 0.6,
+      "content_weight": 0.4
+    }
+  },
+
+  "confidence_calculation": {
+    "minimum_confidence": 0.3,
+    "use_method_agreement": true,
+    "penalize_disagreement": true,
+    "confidence_levels": {
+      "high": 0.8,
+      "medium": 0.6,
+      "low": 0.0
+    }
+  },
+
+  "output_settings": {
+    "rounding_precision": 4,
+    "include_detailed_evidence": true,
+    "include_confidence_breakdown": true,
+    "include_methodology_notes": true
+  },
+
+  "quality_thresholds": {
+    "minimum_evaluation_confidence": 0.5,
+    "minimum_reference_grade": "C",
+    "require_semantic_score": true,
+    "warn_low_confidence": true
+  }
+}
